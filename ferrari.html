@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferrari Models by Engine Layout, 1967 – Present</title>
+<style>
+:root{--front:#C00000;--mid:#1F4E79;--bg:#fafafa;--grid:#ececec;--text:#222;--muted:#666;--labelW:270px;}
+*{box-sizing:border-box}
+body{margin:0;font-family:Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text)}
+header{padding:20px 28px 8px}
+h1{margin:0 0 4px;font-size:22px}
+.sub{color:var(--muted);font-size:13px}
+.controls{display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:10px 28px;font-size:13px}
+.controls label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.controls input[type=search]{padding:5px 8px;border:1px solid #ccc;border-radius:4px;width:200px}
+.controls select{padding:4px 6px;border:1px solid #ccc;border-radius:4px}
+.swatch{display:inline-block;width:12px;height:12px;border-radius:2px}
+#chart{margin:0 28px 30px;background:#fff;border:1px solid #ddd;border-radius:6px;padding:8px 0 16px}
+.axis{position:relative;height:26px;margin-left:var(--labelW);margin-right:24px;border-bottom:1px solid #ccc}
+.tick{position:absolute;top:6px;font-size:11px;color:var(--muted);transform:translateX(-50%)}
+.row{display:flex;align-items:center;height:26px}
+.row:hover{background:#f3f6fa}
+.lab{width:var(--labelW);flex:none;text-align:right;padding-right:10px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lab .val{color:var(--muted)}
+.track{position:relative;flex:1;height:100%;margin-right:24px;
+  background-image:repeating-linear-gradient(90deg,var(--grid) 0 1px,transparent 1px calc(100%/12.6));}
+.bar{position:absolute;top:5px;height:16px;border-radius:3px;cursor:pointer}
+.bar.F{background:var(--front)}.bar.M{background:var(--mid)}
+.blab{position:absolute;top:5px;font-size:11.5px;line-height:16px;white-space:nowrap;color:#333;pointer-events:none}
+.section{font-weight:600;font-size:12px;padding:10px 0 2px;margin-left:var(--labelW);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+#tip{position:fixed;z-index:10;pointer-events:none;background:#fff;border:1px solid #ccc;border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:10px 12px;width:290px;font-size:12.5px;display:none}
+#tip h3{margin:0 0 6px;font-size:14px}
+#tip img{width:100%;max-height:200px;object-fit:cover;border-radius:4px;margin-bottom:6px;display:block}
+#tip .noimg{height:100px;background:#eee;border-radius:4px;margin-bottom:6px;display:flex;align-items:center;justify-content:center;color:#999;font-size:11px;text-align:center;padding:0 10px}
+#tip table{border-collapse:collapse;width:100%}#tip td{padding:2px 0;vertical-align:top}#tip td:first-child{color:var(--muted);width:85px}
+footer{padding:0 28px 30px;color:var(--muted);font-size:11.5px;line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ferrari Models by Engine Layout, 1967 – Present</h1>
+  <div class="sub">Production run per model. Value = avg. current value (USD), mostly Hagerty #3 "Good" condition, Oct 2026. Hover a bar for details; click a bar to browse photos.</div>
+</header>
+<div class="controls">
+  <label><input type="checkbox" id="fF" checked><span class="swatch" style="background:var(--front)"></span>Front-Engine</label>
+  <label><input type="checkbox" id="fM" checked><span class="swatch" style="background:var(--mid)"></span>Mid/Rear-Engine</label>
+  <label>Cylinders <select id="fCyl"><option value="">All</option></select></label>
+  <label>Sort <select id="sort"><option value="layout">Layout, then year</option><option value="year">Start year</option><option value="value">Value (high → low)</option></select></label>
+  <input type="search" id="q" placeholder="Search model…">
+</div>
+<div id="chart"><div class="axis" id="axis"></div><div id="rows"></div></div>
+<div id="tip"></div>
+<footer>
+  Source: Excel workbook "Ferrari Timeline". Value sources include Hagerty Price Guide, CLASSIC.COM Market Benchmark, DriveIndex, dealer MSRP and broker asking prices (see "Basis" in each tooltip). Newer-model figures are indicative.<br>
+  Each model includes a generated artwork card by default; replace any with a direct image URL by pasting it after the last "|" in the DATA block.
+</footer>
+
+<script>
+function makeModelArt(model, layout) {
+  const safe = model
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+  const accent = layout === 'F' ? '#c00000' : '#1f4e79';
+  const accent2 = layout === 'F' ? '#e76f51' : '#4ea1d3';
+  const label = safe.length > 18 ? safe.slice(0, 18) + '…' : safe;
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 420">
+      <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#101820"/>
+          <stop offset="100%" stop-color="#2f4858"/>
+        </linearGradient>
+        <linearGradient id="body" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="${accent}"/>
+          <stop offset="100%" stop-color="${accent2}"/>
+        </linearGradient>
+      </defs>
+      <rect width="700" height="420" fill="url(#bg)" rx="18"/>
+      <circle cx="110" cy="90" r="38" fill="rgba(255,255,255,0.12)"/>
+      <circle cx="610" cy="120" r="52" fill="rgba(255,255,255,0.08)"/>
+      <path d="M80 280 L170 200 L285 180 L415 150 L550 175 L620 220 L640 275 L605 300 L455 306 L160 300 Z" fill="url(#body)" opacity="0.9"/>
+      <path d="M200 210 L300 170 L410 165 L500 198 L520 240 L175 240 Z" fill="rgba(255,255,255,0.18)"/>
+      <path d="M150 250 L210 218 L485 218 L560 252" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="7" stroke-linecap="round"/>
+      <path d="M260 200 L300 145 L396 145 L430 200" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="205" cy="300" r="38" fill="#1b1e25"/>
+      <circle cx="205" cy="300" r="17" fill="#d9dde2"/>
+      <circle cx="520" cy="300" r="38" fill="#1b1e25"/>
+      <circle cx="520" cy="300" r="17" fill="#d9dde2"/>
+      <rect x="54" y="54" width="592" height="54" rx="12" fill="rgba(0,0,0,0.25)"/>
+      <text x="350" y="90" text-anchor="middle" fill="#f5f7fa" font-size="28" font-weight="700" font-family="Segoe UI, Arial, sans-serif">Ferrari</text>
+      <text x="350" y="340" text-anchor="middle" fill="#f5f7fa" font-size="24" font-weight="600" font-family="Segoe UI, Arial, sans-serif">${label}</text>
+    </svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
+
+function makeThumbUrl(url, size = 500) {
+  if (!url || typeof url !== 'string') return url;
+  const match = url.match(/\/([^/?]+\.(?:jpe?g|png|gif|webp))(?:\?.*)?$/i);
+  if (!match) return url;
+  const filename = decodeURIComponent(match[1]);
+  return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(filename)}?width=${size}`;
+}
+
+const MODEL_IMAGES = {
+  "365 GT 2+2": "https://upload.wikimedia.org/wikipedia/commons/0/0e/1969_Ferrari_365_GTC_2%2B2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "365 GTB/4 Daytona": "https://upload.wikimedia.org/wikipedia/commons/f/fb/1973_Ferrari_365_GTB4_Daytona.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "365 GTC/4": "https://upload.wikimedia.org/wikipedia/commons/1/1f/Ferrari_365_GTC-4_Sachs_Franken_Classic_2018_P5201107.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "365 GT4 2+2": "https://upload.wikimedia.org/wikipedia/commons/2/24/1972_Ferrari_365_GT4_2%2B2_Museo_Nazionale_dell%27Automobile_di_Torino_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "400 GT / 400i": "https://upload.wikimedia.org/wikipedia/commons/7/79/1981_Ferrari_400i_%2819741484936%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "412": "https://upload.wikimedia.org/wikipedia/commons/2/21/1958-06-29_500_Miglia_Monza_Ferrari_412_Musso.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "456 GT": "https://upload.wikimedia.org/wikipedia/commons/6/6c/1997_Ferrari_456_GT_%2815727935322%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "550 Maranello": "https://upload.wikimedia.org/wikipedia/commons/1/15/Ferrari_550%2C_Techno-Classica_2018%2C_Essen_%28IMG_9642%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "456M GT": "https://upload.wikimedia.org/wikipedia/commons/6/6d/1995Ferrari456GT.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "575M Maranello": "https://upload.wikimedia.org/wikipedia/commons/d/d4/2002_Ferrari_575M_Maranello.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "612 Scaglietti": "https://upload.wikimedia.org/wikipedia/commons/8/8f/2006_Ferrari_612_Scaglietti.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "599 GTB Fiorano": "https://upload.wikimedia.org/wikipedia/commons/0/01/2007_Ferrari_599_GTB_Fiorano_F1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "California": "https://upload.wikimedia.org/wikipedia/commons/4/4c/Ferrari_California1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "FF": "https://upload.wikimedia.org/wikipedia/commons/4/4e/Ferrari_FF_%286735967795%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "F12berlinetta": "https://upload.wikimedia.org/wikipedia/commons/5/53/Ferrari_F12_Berlinetta_-_Mondial_de_l%27Automobile_de_Paris_2012_-_001.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "California T": "https://upload.wikimedia.org/wikipedia/commons/4/4f/Ferrari_California_T_Tour_Auto_2015.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "GTC4Lusso": "https://upload.wikimedia.org/wikipedia/commons/d/d8/Ferrari_GTC4Lusso%2C_Grand_Basel_2018_%28Ank_Kumar%2C_Infosys%29_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "812 Superfast": "https://upload.wikimedia.org/wikipedia/commons/9/9f/Ferrari_812_Superfast%2C_GIMS_2019%2C_Le_Grand-Saconnex_%28GIMS1323%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "Portofino": "https://upload.wikimedia.org/wikipedia/commons/2/2b/Ferrari_Portofino%2C_IAA_2017%2C_Frankfurt_%281Y7A3055%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "Roma": "https://upload.wikimedia.org/wikipedia/commons/9/9b/Ferrari_Roma_IMG_9620.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "Portofino M": "https://upload.wikimedia.org/wikipedia/commons/f/f4/2022_Ferrari_Portofino_M_%2881524%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "Purosangue": "https://upload.wikimedia.org/wikipedia/commons/c/cb/Ferrari_Purosangue_DSC_7008.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "12Cilindri": "https://upload.wikimedia.org/wikipedia/commons/6/61/Ferrari_12Cilindri_Spider_Auto_Zuerich_2024_DSC_6393.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "Amalfi": "https://upload.wikimedia.org/wikipedia/commons/7/72/Ferrari_Amalfi%2C_Berkeley_Square_2025-12-23.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "Dino 246 GT/GTS": "https://upload.wikimedia.org/wikipedia/commons/2/2c/Dino_246_GT_Classic-Gala_2021_1X7A0278.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "365 GT4 BB": "https://upload.wikimedia.org/wikipedia/commons/d/db/1973_Ferrari_365_GT4_BB.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "Dino 308 GT4": "https://upload.wikimedia.org/wikipedia/commons/6/66/Dino_GT4_1X7A6441.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "308 GTB/GTS": "https://upload.wikimedia.org/wikipedia/commons/6/6d/Ferrari_308_5312150.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "512 BB / BBi": "https://upload.wikimedia.org/wikipedia/commons/f/fc/1981_Ferrari_512_BBi_rear.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "Mondial": "https://upload.wikimedia.org/wikipedia/commons/8/83/2022_Downtown_West_Allis_Classic_Car_Show_016_%281987_Ferrari_Mondial%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "288 GTO": "https://upload.wikimedia.org/wikipedia/commons/8/83/1984_Ferrari_288_GTO_front.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "Testarossa": "https://upload.wikimedia.org/wikipedia/commons/9/9a/Ferrari_Testarossa-20190419-2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "328 GTB/GTS": "https://upload.wikimedia.org/wikipedia/commons/6/69/1986_Ferrari_328_GTB_%2812318%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "F40": "https://upload.wikimedia.org/wikipedia/commons/c/cb/F40_Ferrari_20090509.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "348": "https://upload.wikimedia.org/wikipedia/commons/5/50/Classic_Days_2019%2C_Berlin_%28CDB90116%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "512 TR": "https://upload.wikimedia.org/wikipedia/commons/8/8d/Ferrari_512_TR%2C_Techno-Classica_2018%2C_Essen_%28IMG_9219%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "F355": "https://upload.wikimedia.org/wikipedia/commons/0/00/2007-06-17_Ferrari_F355_GTS_%28kl%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "F512 M": "https://upload.wikimedia.org/wikipedia/commons/3/3c/1988_Ferrari_Testarossa_%2830567369747%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "F50": "https://upload.wikimedia.org/wikipedia/commons/8/8f/1997_Ferrari_F50_front.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "360 Modena": "https://upload.wikimedia.org/wikipedia/commons/7/7e/2001_Ferrari_360_Modena_%2826217%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "Enzo": "https://upload.wikimedia.org/wikipedia/commons/1/1a/2004_Enzo_Ferrari_rear.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "F430": "https://upload.wikimedia.org/wikipedia/commons/1/15/Ferrari_F430%2C_Heck_%282017-07-31_Sp%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "458 Italia": "https://upload.wikimedia.org/wikipedia/commons/3/33/EMS_2023%2C_Essen_%28P1160515%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "LaFerrari": "https://upload.wikimedia.org/wikipedia/commons/3/3e/Ferrari_LaFerrari_GIMS_2024_1X7A2272.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "488 GTB": "https://upload.wikimedia.org/wikipedia/commons/f/f2/Ferrari-Monaco-4071008.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "F8 Tributo": "https://upload.wikimedia.org/wikipedia/commons/e/e2/Ferrari_F8_Tributo%2C_GIMS_2019%2C_Le_Grand-Saconnex_%28GIMS1319%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "SF90 Stradale": "https://upload.wikimedia.org/wikipedia/commons/7/75/2024_Ferrari_SF90_XX_Spider_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "296 GTB": "https://upload.wikimedia.org/wikipedia/commons/5/51/Ferrari_296_GTB_1X7A6377.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "F80": "https://upload.wikimedia.org/wikipedia/commons/8/8d/FerrariF80.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+};
+
+// Model | Layout (F/M) | Start | End (blank = current) | Cyl | Displ L | Aspiration | Value USD | Basis | Notes | Image URL
+const DATA_TEXT = `
+365 GT 2+2|F|1967|1971|V12|4.4|NA|193607|CLASSIC.COM benchmark, 1970||
+365 GTB/4 Daytona|F|1968|1973|V12|4.4|NA|525000|Hagerty #3 Good, 1972||
+365 GTC/4|F|1971|1972|V12|4.4|NA|189000|Hagerty #3 Good, 1972||
+365 GT4 2+2|F|1972|1976|V12|4.4|NA|47000|Hagerty #3 Good, 1975||
+400 GT / 400i|F|1976|1985|V12|4.8|NA|44000|Hagerty #3 Good, 1980 400i|4.8L carb, later fuel-injected (400i)|
+412|F|1985|1989|V12|4.9|NA|52667|Hagerty #3 Good, 1987 (midpoint of range)||
+456 GT|F|1992|1997|V12|5.5|NA|78800|Hagerty #3 Good, 1995||
+550 Maranello|F|1996|2001|V12|5.5|NA|206500|Hagerty #3 Good, 1999 (midpoint of range)||
+456M GT|F|1998|2003|V12|5.5|NA|95700|Hagerty #3 Good, 2001 456M GT||
+575M Maranello|F|2002|2006|V12|5.7|NA|101000|Hagerty #3 Good, 2005||
+612 Scaglietti|F|2004|2011|V12|5.7|NA|95900|Hagerty #3 Good, 2006||
+599 GTB Fiorano|F|2006|2012|V12|6.0|NA|271000|Hagerty #3 Good, 2008||
+California|F|2008|2014|V8|4.3|NA|82534|Hagerty #3 Good, 2010 (midpoint of range)||
+FF|F|2011|2016|V12|6.3|NA|129059|CLASSIC.COM benchmark, 2013||
+F12berlinetta|F|2012|2017|V12|6.3|NA|315000|Hagerty #3 Good, 2014||
+California T|F|2014|2017|V8|3.9|Twin-Turbo|121667|Hagerty #3 Good, 2016 (midpoint of range)||
+GTC4Lusso|F|2016|2020|V12|6.3|NA|232091|CLASSIC.COM benchmark, 2018 V12|GTC4Lusso T variant: 3.9L twin-turbo V8|
+812 Superfast|F|2017|2023|V12|6.5|NA|437167|Hagerty #3 Good, 2019 (midpoint of range)||
+Portofino|F|2017|2020|V8|3.9|Twin-Turbo|172113|CLASSIC.COM benchmark, 2018–21||
+Roma|F|2020|2025|V8|3.9|Twin-Turbo|207856|CLASSIC.COM benchmark, coupe||
+Portofino M|F|2020|2023|V8|3.9|Twin-Turbo|257863|CLASSIC.COM benchmark, 2021–23||
+Purosangue|F|2022||V12|6.5|NA|408994|Classic.com avg sale (via Autoblog)||
+12Cilindri|F|2024||V12|6.5|NA|536000|Single auction sale (DriveIndex), thin data||
+Amalfi|F|2025||V8|3.9|Twin-Turbo|266810|Base MSRP (new; no resale market yet)||
+Dino 246 GT/GTS|M|1969|1974|V6|2.4|NA|380000|Hagerty #3 Good, 1972 GT|Badged Dino, built by Ferrari|
+365 GT4 BB|M|1973|1976|Flat-12|4.4|NA|403500|Hagerty #3 Good, 1975 (midpoint of range)||
+Dino 308 GT4|M|1973|1980|V8|3.0|NA|52000|Hagerty #3 Good, 1976||
+308 GTB/GTS|M|1975|1985|V8|3.0|NA|67483|Hagerty #3 Good, 1979 GTS (midpoint of range)|Euro QV 4-valve from 1982|
+512 BB / BBi|M|1976|1984|Flat-12|4.9|NA|204167|Hagerty #3 Good, 1980 (midpoint of range)|BBi = fuel-injected from 1981|
+Mondial|M|1980|1993|V8|3.0|NA|42300|Hagerty #3 Good, 1985 (midpoint of range)|3.2L from 1985, 3.4L (Mondial t) from 1989|
+288 GTO|M|1984|1985|V8|2.9|Twin-Turbo|7700000|Hagerty #3 Good, 1985||
+Testarossa|M|1984|1991|Flat-12|4.9|NA|177675|Avg of 4 recent sales (Hagerty records), 1988||
+328 GTB/GTS|M|1985|1989|V8|3.2|NA|121000|Hagerty #3 Good, 1988 GTS||
+F40|M|1987|1992|V8|2.9|Twin-Turbo|3600000|Hagerty #3 Good, 1990 (midpoint of range)||
+348|M|1989|1995|V8|3.4|NA|95217|Hagerty #3 Good, 1991 ts (midpoint of range)||
+512 TR|M|1991|1994|Flat-12|4.9|NA|321667|Hagerty #3 Good, 1993 (midpoint of range)||
+F355|M|1994|1999|V8|3.5|NA|208000|Hagerty #3 Good, 1997 Berlinetta||
+F512 M|M|1994|1996|Flat-12|4.9|NA|536323|Avg of 4 recent sales (Hagerty records), 1995||
+F50|M|1995|1997|V12|4.7|NA|8000000|Hagerty #3 Good, 1995||
+360 Modena|M|1999|2005|V8|3.6|NA|110633|Hagerty #3 Good, 2002 (midpoint of range)||
+Enzo|M|2002|2004|V12|6.0|NA|8300000|Hagerty #3 Good, 2003||
+F430|M|2004|2009|V8|4.3|NA|139900|Avg of 4 recent Spider sales (Hagerty records), 2007||
+458 Italia|M|2009|2015|V8|4.5|NA|274167|Hagerty #3 Good, 2012 (midpoint of range)||
+LaFerrari|M|2013|2016|V12|6.3|NA Hybrid|5650000|Hagerty #3 Good, 2014||
+488 GTB|M|2015|2019|V8|3.9|Twin-Turbo|231167|Hagerty #3 Good, 2016 (midpoint of range)||
+F8 Tributo|M|2019|2022|V8|3.9|Twin-Turbo|368886|CLASSIC.COM benchmark||
+SF90 Stradale|M|2019||V8|4.0|Twin-Turbo PHEV|426000|Hagerty #3 Good, 2021||
+296 GTB|M|2022||V6|3.0|Twin-Turbo PHEV|308403|CLASSIC.COM benchmark||
+F80|M|2025||V6|3.0|Twin-Turbo Hybrid|6250000|Broker asking-range midpoint, indicative||
+`;
+const CURRENT_YEAR = 2026, MIN_YEAR = 1967, MAX_YEAR = 2030;
+const DATA = DATA_TEXT.trim().split("\n").map(l => {
+  const p = l.split("|");
+  const model = p[0];
+  const layout = p[1];
+  const img = (p[10] || "").trim() || makeThumbUrl(MODEL_IMAGES[model], 420) || makeModelArt(model, layout);
+  return {model, layout, start:+p[2], end:p[3]?+p[3]:null, cyl:p[4], displ:p[5], asp:p[6],
+          value:+p[7], basis:p[8], notes:p[9]||"", img};
+});
+const $ = id => document.getElementById(id);
+const fmt  = v => v >= 1e6 ? "$" + (v/1e6).toFixed(1) + "M" : "$" + Math.round(v/1e3) + "K";
+const full = v => "$" + Math.round(v).toLocaleString("en-US");
+const pct  = y => (y - MIN_YEAR) / (MAX_YEAR - MIN_YEAR) * 100;
+
+[...new Set(DATA.map(d => d.cyl))].forEach(c => $("fCyl").add(new Option(c, c)));
+for (let y = 1970; y <= MAX_YEAR; y += 5) {
+  const t = document.createElement("div"); t.className = "tick"; t.style.left = pct(y) + "%"; t.textContent = y; $("axis").appendChild(t);
+}
+
+function render() {
+  const q = $("q").value.toLowerCase(), c = $("fCyl").value, s = $("sort").value;
+  let list = DATA.filter(d => (d.layout === "F" ? $("fF").checked : $("fM").checked) && (!c || d.cyl === c) && d.model.toLowerCase().includes(q));
+  if (s === "year") list.sort((a,b) => a.start - b.start);
+  else if (s === "value") list.sort((a,b) => b.value - a.value);
+  const rows = $("rows"); rows.innerHTML = ""; let last = null;
+  list.forEach(d => {
+    if (s === "layout" && d.layout !== last) {
+      const h = document.createElement("div"); h.className = "section";
+      h.textContent = d.layout === "F" ? "Front-Engine" : "Mid/Rear-Engine"; rows.appendChild(h); last = d.layout;
+    }
+    const end = (d.end ?? CURRENT_YEAR) + 1, spec = `${d.cyl} ${d.displ}L ${d.asp}`;
+    const r = document.createElement("div"); r.className = "row";
+    r.innerHTML = `<div class="lab">${d.model} <span class="val">(${fmt(d.value)})</span></div><div class="track"></div>`;
+    const tr = r.querySelector(".track");
+    const b = document.createElement("div"); b.className = "bar " + d.layout;
+    b.style.left = pct(d.start) + "%"; b.style.width = (pct(end) - pct(d.start)) + "%";
+    const l = document.createElement("div"); l.className = "blab"; l.textContent = `${d.model}  |  ${spec}`;
+    if (end < 2010) l.style.left = `calc(${pct(end)}% + 6px)`;
+    else l.style.right = `calc(${100 - pct(d.start)}% + 6px)`;
+    b.onmousemove = e => showTip(e, d, spec);
+    b.onmouseleave = () => $("tip").style.display = "none";
+    b.onclick = () => window.open("https://commons.wikimedia.org/w/index.php?search=" + encodeURIComponent("Ferrari " + d.model), "_blank");
+    tr.append(b, l); rows.appendChild(r);
+  });
+}
+function showTip(e, d, spec) {
+  const tip = $("tip");
+  tip.innerHTML = `<h3>Ferrari ${d.model}</h3>` +
+    (d.img ? `<img src="${d.img}" alt="Ferrari ${d.model}" loading="lazy" referrerpolicy="no-referrer">` : `<div class="noimg">No photo yet — click the bar to browse Wikimedia Commons</div>`) +
+    `<table><tr><td>Production</td><td>${d.start} – ${d.end ?? "present"}</td></tr>
+     <tr><td>Layout</td><td>${d.layout === "F" ? "Front-engine" : "Mid/rear-engine"}</td></tr>
+     <tr><td>Engine</td><td>${spec}</td></tr>
+     <tr><td>Avg. value</td><td><b>${full(d.value)}</b></td></tr>
+     <tr><td>Basis</td><td>${d.basis}</td></tr>` +
+    (d.notes ? `<tr><td>Notes</td><td>${d.notes}</td></tr>` : "") + `</table>`;
+  tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = e.clientX + 16, y = e.clientY + 16;
+  if (x + w > innerWidth) x = e.clientX - w - 16;
+  if (y + h > innerHeight) y = innerHeight - h - 8;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+["fF","fM","fCyl","sort","q"].forEach(id => $(id).addEventListener("input", render));
+render();
+</script>
+</body>
+</html>
